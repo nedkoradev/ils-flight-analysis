@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Documentation (2026-12-06)
+
+- Add development/AI-agent rules and a documentation index, project context, architecture, UI/UX/component standards, testing, deployment, security/privacy, data model and detailed ILS algorithms.
+- Describe implemented CSV/KML, LOC, GP and pass-detection behavior, differences between entry points, known limitations and non-certification boundary.
+- No runtime, calculations, interface, version badge or deployment configuration changes; application remains v1.1.17.
+
 ## v1.1.17 — 2026-11-06
 
 - Remove automatic median fitting of altitude to the nominal glide path: constant vertical offsets are preserved.
