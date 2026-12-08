@@ -1,4 +1,4 @@
-# Data model — CURRENT v1.1.17
+# Data model — CURRENT v1.1.18
 
 No database or persistence schema. These are JavaScript records in memory, primarily defined by the inline scripts of both analyzers and [gp-analysis.js](../assets/gp-analysis.js).
 
@@ -34,3 +34,8 @@ KML coordinates are longitude, latitude, optional altitude in metres, converted 
 Spherical local tangent-plane approximation, radius 6,371,000 m; degree-to-radian conversion; 1 NM = 1852 m, 1 ft = 0.3048 m. DTHR is the configured threshold (x=0); negative x is down runway, y=0 is extended centreline. GP y denotes height, not lateral deviation. GP deviation is vertical difference at equal x, not perpendicular distance. No geoid model, datum transformation or terrain lookup.
 
 New file replaces active analysis and resets declarations. Source points are retained for chart tooltips; no export or persistent storage. Do not commit source files; use synthetic fixtures with known units, datum and independent expected values. Specific airport reference values remain in code rather than duplicating coordinates here; source provenance/verification is outstanding.
+
+
+## Incomplete approach handling (v1.1.18)
+
+Runtime source points carry a transient trackGroup integer, incremented at >90 s or >3704 m discontinuities. Quality summaries contain closest accepted distance (NM), gap duration (s, unknown if unavailable), distance (m), and incomplete flag.
