@@ -8,6 +8,12 @@
 - Describe implemented CSV/KML, LOC, GP and pass-detection behavior, differences between entry points, known limitations and non-certification boundary.
 - No runtime, calculations, interface, version badge or deployment configuration changes; application remains v1.1.17.
 
+## v1.1.18 — proposed
+
+- Report incomplete approaches and large ADS-B gaps; widen empty initial display to 10 NM when accepted data exist.
+- Do not infer DTHR crossings or connect aircraft segments across large gaps; preserve measured samples and ILS formulas.
+- Add synthetic partial KML browser regressions in both routes.
+
 ## v1.1.17 — 2026-11-06
 
 - Remove automatic median fitting of altitude to the nominal glide path: constant vertical offsets are preserved.
