@@ -1,4 +1,4 @@
-# ILS algorithms — implemented baseline v1.1.17
+# ILS algorithms — implemented baseline v1.1.18
 
 Source: [main analyzer](../index.html), [legacy analyzer](../ils-analysis/index.html), [shared GP module](../assets/gp-analysis.js). This is a description of code, not an operational procedure or a verified aeronautical reference. No formulas were modified. Data fields and units: [DATA-MODEL](DATA-MODEL.md).
 
@@ -79,3 +79,8 @@ Code uses an approximate spherical local frame rather than survey-grade geodesy;
 Authoritative verification belongs in a separate review using authorized, effective-date public AIP threshold/elevation/course/ILS parameters, published data provider format and datum documentation, and applicable ICAO Annex 10 / Doc 8071 flight inspection criteria. These references are verification targets, not sources already validated by the code. Do not reproduce restricted material or assume a displayed category equals current operational status.
 
 This tool analyzes aircraft trajectories, **not ILS signal-in-space** (DDM, SDM, field strength, coverage, monitoring, continuity or certified facility performance). It cannot replace approved flight inspection equipment, procedures, licensed personnel and an authorized decision. Do not use for navigation, operational clearance, safety decisions or declaring ILS compliance.
+
+
+## Incomplete approach handling (v1.1.18)
+
+Data-quality guard: consecutive samples separated by >90 seconds (when known) or >3704 m are discontinuous. Threshold crossings over such gaps are rejected; the near-threshold fallback is suppressed for a plausible gapped crossing. Final/rollout extraction stops at gaps; fallback retains measured points only. Aircraft chart segments spanning a gap are hidden. Incomplete approach is flagged for absent accepted points within 10 NM, closest accepted point >0.7 NM, or a qualifying gap in the approach corridor. These are exploratory heuristics, not ILS standards.
