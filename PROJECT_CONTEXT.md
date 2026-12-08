@@ -1,6 +1,6 @@
 # Project context
 
-**CURRENT:** v1.1.17, reviewed against main commit `1e023b8ec0aead11153f604ad49632f922707563` (2026-12-06 review). Documentation-only changes do not alter this runtime version.
+**Baseline:** v1.1.17, reviewed against main commit `1e023b8ec0aead11153f604ad49632f922707563` (2026-12-06 review). This branch prepares v1.1.18; deployment is not implied.
 
 ## Purpose and scope
 
@@ -29,3 +29,8 @@ A lightweight browser tool for retrospective comparison of recorded aircraft app
 | P2 | Assess historical public ATIS/approach metadata and additional airport support | Authorized source, provenance, privacy and separate approval |
 
 Do not treat these as implementation authorization. Known gaps are detailed in [ILS-ALGORITHMS](docs/ILS-ALGORITHMS.md) and [TESTING](docs/TESTING.md).
+
+
+## Incomplete approach handling (v1.1.18)
+
+v1.1.18 adds incomplete-approach warnings, automatic 10 NM range for otherwise empty partial traces, and gap-aware threshold-crossing and rendering guards. No ILS tolerance or GP formula change.
