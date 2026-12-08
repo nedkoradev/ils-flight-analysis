@@ -23,3 +23,8 @@ Missing Position, insufficient points, malformed KML, no supported runway or Fil
 ## TARGET UX checks
 
 Use clear source/units labels, keyboard/touch-operable range selection (wheel is currently desktop-dependent), accessible chart summaries, focus visibility, no horizontal page overflow at narrow widths. Do not promise unimplemented touch controls or accessibility conformance. Validate all four canvases and both routes on desktop/mobile. See [TESTING](TESTING.md).
+
+
+## Incomplete approach handling (v1.1.18)
+
+Incomplete Approach status reports nearest accepted point and qualifying ADS-B gap. If the selected initial approach has no points in the current range but has accepted points within 10 NM, widen to 10 NM. No interpolation; user can still change range.
