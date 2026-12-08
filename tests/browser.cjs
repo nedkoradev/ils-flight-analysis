@@ -18,7 +18,7 @@ const server=http.createServer((req,res)=>{
   for(const route of ['/','/ils-analysis/']){
    const response=await page.goto(`http://127.0.0.1:${server.address().port}${route}`);assert.equal(response.status(),200);
    await page.waitForFunction(()=>typeof Chart==='function'&&typeof GPAnalysis==='object');
-   assert.equal(await page.locator('[data-app-version]').textContent(),'v1.1.17');
+   assert.equal(await page.locator('[data-app-version]').textContent(),'v1.1.18');
    for(const index of [0,1]){
     for(const offset of [0,15,-15]){
      const csv=await page.evaluate(({index,offset})=>{
@@ -67,6 +67,23 @@ const server=http.createServer((req,res)=>{
     assert.ok(await page.evaluate(()=>gpChart.data.datasets[0].data.every(p=>Math.abs(p.gpDeviationM-15)<1e-5)));
    }
    console.log('PASS',route,'two approaches retain distinct vertical offsets');
+   // Synthetic timestamped FR24-style KML: final data stop at 8 NM, then touchdown area.
+   const partial=await page.evaluate(()=>{
+    const r=RUNWAYS.find(r=>r.airport==='LBWN'&&r.runway==='09'),c=runwayCourse(r)*Math.PI/180;
+    const samples=[9.9,9.6,9.3,9,8.7,8.4,8.1,8,-1.3,-1.31];
+    return '<kml xmlns="http://www.opengis.net/kml/2.2"><Document>'+samples.map((nm,i)=>{
+     const m=nm*1852,lat=r.lat-Math.cos(c)*m/6371000*180/Math.PI,lon=r.lon-Math.sin(c)*m/(6371000*Math.cos(r.lat*Math.PI/180))*180/Math.PI;
+     const time=new Date(Date.UTC(2026,0,1,0,0,i<8?i*5:287+(i-8)*5)).toISOString();
+     return '<Placemark><description><![CDATA[Heading: '+runwayCourse(r)+' Speed: 130]]></description><TimeStamp><when>'+time+'</when></TimeStamp><Point><coordinates>'+lon+','+lat+','+(nm>0?800:0)+'</coordinates></Point></Placemark>';
+    }).join('')+'</Document></kml>';
+   });
+   await page.locator('#fileInput').setInputFiles({name:'partial.kml',mimeType:'application/vnd.google-earth.kml+xml',buffer:Buffer.from(partial)});
+   await page.waitForFunction(()=>document.querySelector('#status').textContent.includes('Incomplete Approach'));
+   assert.match(await page.locator('#status').textContent(),/252 seconds/);
+   const partialResult=await page.evaluate(()=>({runway:detectedRunway.runway,range:currentRange,loc:finalChart.data.datasets[0].data.length,rollout:rolloutTrack.length,cross:findLandingIndex(projectFlight(rawFlightPoints,detectedRunway)),gp:gpChart.data.datasets[0].data.length}));
+   assert.deepEqual(partialResult,{runway:'09',range:10,loc:8,rollout:0,cross:-1,gp:0});
+   assert.equal(await page.evaluate(()=>{const a=rawFlightPoints[7],b=rawFlightPoints[8];return gapSegmentColor({p0:{raw:{source:a}},p1:{raw:{source:b}}})}),'transparent');
+   console.log('PASS',route,'partial KML, gap warning, automatic range, no fabricated crossing');
    for(const [name,content] of [['invalid.csv','BadColumn\n1'],['invalid.kml','<not-valid']]){
     await page.locator('#fileInput').setInputFiles({name,mimeType:'text/plain',buffer:Buffer.from(content)});
     await page.waitForFunction(()=>document.querySelector('#status').classList.contains('error'));

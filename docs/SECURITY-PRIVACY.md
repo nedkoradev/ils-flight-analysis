@@ -22,3 +22,8 @@ KML descriptions are read as text and stripped with a simple regex for numeric f
 ## TARGET
 
 Explicit file size/schema/range validation, KML altitudeMode handling, dependency integrity and CSP review, security review for any future remote import/storage. Adding backend, access controls, external integrations or real-data handling requires explicit approval and updated data/security documents. No claim of audited or certified security.
+
+
+## Incomplete approach handling (v1.1.18)
+
+Gap quality metadata is calculated locally; the new regression uses synthetic KML, never the real uploaded flight.

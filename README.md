@@ -67,8 +67,13 @@ The unit suite checks nominal and ±15 m trajectories for runway 09/27 fixtures,
 
 ## Releases
 
-The current runtime release is v1.1.17 (2026-11-06), including the GP altitude-datum correction. Keep `assets/version.js` as the single display-version source and update `CHANGELOG.md` when releasing. Do not create a release tag for a failed or unpublished change. Documentation-only changes preserve the runtime version. Before merging, require successful checks and an up-to-date branch; do not bypass branch protections. After merging, verify the Pages deployment and its version before reporting publication.
+The previous runtime release is v1.1.17 (2026-11-06), including the GP altitude-datum correction. This branch prepares v1.1.18. Keep `assets/version.js` as the single display-version source and update `CHANGELOG.md` when releasing. Do not create a release tag for a failed or unpublished change. Documentation-only changes preserve the runtime version. Before merging, require successful checks and an up-to-date branch; do not bypass branch protections. After merging, verify the Pages deployment and its version before reporting publication.
 
 ### Existing detection limitation
 
 The approach detector can merge two immediately adjacent recorded passes even when separated by a timestamp gap, because its final overlap merge expands both segment boundaries. This change does not alter approach detection. The multi-approach regression uses an intervening off-approach segment and verifies that each detected approach retains its own vertical offset. Timestamp-only segmentation requires a separate fix.
+
+
+## Incomplete approach handling (v1.1.18)
+
+Incomplete approach imports show the accepted partial LOC track, automatically widening to 10 NM when necessary. Data gaps are reported; missing samples and DTHR crossings are not fabricated.

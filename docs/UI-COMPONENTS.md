@@ -25,3 +25,8 @@ Sources: both analyzer HTML files, shared altitude controls and version script.
 Tooltips LOC/rollout: absolute lateral metres + CENTER (≤0.5 m)/RIGHT/LEFT, optional speed, heading, UTC. GP: distance, converted height, nominal and vertical delta (zoom omits nominal), optional UTC on main chart. No active geometry modal in analyzer markup despite residual CSS; don't document unused classes as features.
 
 Future changes should retain control IDs used by tests or update tests together. Reuse styles and shared form rather than duplicating behavior. See [design system](UI-DESIGN-SYSTEM.md).
+
+
+## Incomplete approach handling (v1.1.18)
+
+The existing status region displays Incomplete Approach and gap/coverage details; no new dialog. Aircraft segments across large gaps are transparent.

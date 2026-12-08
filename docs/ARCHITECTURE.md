@@ -1,4 +1,4 @@
-# Architecture — CURRENT v1.1.17
+# Architecture — CURRENT v1.1.18
 
 Static HTML, inline CSS and vanilla JavaScript; Chart.js 4.4.7 loaded from jsDelivr on both analyzers. No application bundler, server API, Firebase, authentication, persistence or service worker. npm is for development tests only.
 
@@ -35,3 +35,8 @@ Reference values are embedded separately in RUNWAYS arrays; there is no central 
 ## Boundaries
 
 Local file parsing is in memory; the Pages host serves app files and the external CDN delivers executable Chart.js. No upload service. See [SECURITY-PRIVACY](SECURITY-PRIVACY.md). Future shared import/projection extraction should preserve independent regression fixtures, both routes and error behavior; it is not part of this baseline.
+
+
+## Incomplete approach handling (v1.1.18)
+
+Both analyzer entry points implement gap-aware extraction and chart segment styling; per-approach quality summaries remain in memory and do not alter GP geometry.
