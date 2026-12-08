@@ -112,7 +112,7 @@ function readFlightKML(text){
   pts=pts.filter((p,i,a)=>!i || distanceMetres(p.lat,p.lon,a[i-1].lat,a[i-1].lon)>0.5);
   for(let i=0;i<pts.length;i++){
     let j=i<pts.length-1?i+1:i-1;
-    if(!Number.isFinite(pts[i].direction)&&j>=0 && j<pts.length && j!==i){
+    if(!Number.isFinite(pts[i].direction)&&j>=0 && j<pts.length && j!==i&&!trackGap(pts[i],pts[j]).large){
       pts[i].direction=i<pts.length-1?bearing(pts[i].lat,pts[i].lon,pts[j].lat,pts[j].lon):bearing(pts[j].lat,pts[j].lon,pts[i].lat,pts[i].lon);
     }
   }
@@ -125,21 +125,64 @@ function orientKMLTrack(points,rwy){
   for(let i=1;i<q.length;i++) if(q[i-1].x>=0&&q[i-1].x<=10&&Math.abs(q[i-1].y)<2500&&q[i].x>=-0.5&&q[i].x<=10) deltas.push(q[i].x-q[i-1].x);
   if(deltas.length){
     const sorted=deltas.slice().sort((a,b)=>a-b), med=sorted[Math.floor(sorted.length/2)];
-    if(med>0) points=points.slice().reverse();
+    if(med>0) points=points.slice().reverse().map(p=>({...p,direction:null}));
   }
   // Recompute headings after possible reversal.
   for(let i=0;i<points.length;i++){
-    if(i<points.length-1) points[i].direction=bearing(points[i].lat,points[i].lon,points[i+1].lat,points[i+1].lon);
-    else if(i>0) points[i].direction=bearing(points[i-1].lat,points[i-1].lon,points[i].lat,points[i].lon);
+    if(Number.isFinite(points[i].direction))continue;
+    if(i<points.length-1&&!trackGap(points[i],points[i+1]).large) points[i].direction=bearing(points[i].lat,points[i].lon,points[i+1].lat,points[i+1].lon);
+    else if(i>0&&!trackGap(points[i-1],points[i]).large) points[i].direction=bearing(points[i-1].lat,points[i-1].lon,points[i].lat,points[i].lon);
   }
   return points;
 }
 function projectFlight(points,rwy){const course=runwayCourse(rwy);return points.map((p,index)=>{const q=positionToRunway(p.lat,p.lon,rwy);return{index,source:p,x:q.x,y:q.y,headingDiff:Number.isFinite(p.direction)?headingDifference(p.direction,course):null}})}
 function evaluateRunway(rwy,points){const course=runwayCourse(rwy);let minD=Infinity,finalCount=0,aligned=0,ht=0,hc=0;for(const p of points){minD=Math.min(minD,distanceMetres(p.lat,p.lon,rwy.lat,rwy.lon));const q=positionToRunway(p.lat,p.lon,rwy);if(q.x>=0&&q.x<=12&&Math.abs(q.y)<=2000){finalCount++;if(Number.isFinite(p.direction)){const hd=headingDifference(p.direction,course);ht+=hd;hc++;if(hd<=35)aligned++}}}if(minD>10000||finalCount<3)return{score:Infinity};const avg=hc?ht/hc:180;if(hc>=3&&avg>70)return{score:Infinity};return{score:minD/100+avg*4-aligned*8-finalCount*2}}
 function detectRunway(points){let best=null,br=null;for(const r of RUNWAYS){const e=evaluateRunway(r,points);if(!best||e.score<br.score){best=r;br=e}}return br&&Number.isFinite(br.score)?best:null}
-function findLandingIndex(p){let best=-1,score=Infinity;for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i];if(a.x>=0&&b.x<0){const lat=(Math.abs(a.y)+Math.abs(b.y))/2,s=lat+Math.abs(a.x-b.x)*50;if(lat<1000&&s<score){score=s;best=i}}}if(best>=0)return best;for(let i=0;i<p.length;i++){const q=p[i],s=Math.abs(q.x)*1852+Math.abs(q.y);if(Math.abs(q.x)<=.75&&Math.abs(q.y)<=1000&&s<score){score=s;best=i}}return best}
-function buildFinalTrack(p,li){if(li<0)return[];const out=[];let bad=0,lastX=p[li].x;for(let i=li;i>=0;i--){const q=p[i];if(q.x>10.5)break;if(q.x<-.3)continue;const width=120+Math.max(0,q.x)*60,headingLimit=q.x<=2?25:q.x<=5?35:50,ok=Math.abs(q.y)<=width&&(q.headingDiff===null||q.headingDiff<=headingLimit)&&q.x>=lastX-.3;if(ok){out.push({x:q.x,y:q.y,source:q.source});lastX=q.x;bad=0}else if(++bad>=5)break}return out.reverse()}
-function buildRolloutTrack(p,li,rwy){if(li<0)return[];const out=[],runwayNM=rwy.length/1852,lateralLimit=rwy.width/2;let started=false,outside=0;for(let i=li;i<p.length;i++){const q=p[i],longOK=q.x<=.05&&q.x>=-(runwayNM+.03),latOK=Math.abs(q.y)<=lateralLimit;if(longOK&&latOK){out.push({x:q.x,y:q.y,source:q.source});started=true;outside=0}else if(started&&!latOK)break;else if(started){outside++;if(outside>=2)break}}return out}
+
+// Gap thresholds are data-quality heuristics, not ILS tolerances.
+function trackGap(a,b){
+  const seconds=Math.abs(Date.parse(b.utc)-Date.parse(a.utc))/1000;
+  const metres=distanceMetres(a.lat,a.lon,b.lat,b.lon);
+  return {seconds,metres,large:(Number.isFinite(seconds)&&seconds>90)||metres>3704};
+}
+function approachQuality(segment,rwy,final){
+  const q=projectFlight(segment,rwy),gaps=[];
+  for(let i=1;i<q.length;i++){
+    const a=q[i-1],b=q[i],g=trackGap(a.source,b.source);
+    if(g.large&&a.x>=0&&a.x<=10.5&&Math.abs(a.y)<=Math.max(250,120+a.x*115)&&b.x<a.x)
+      gaps.push({...g,lastNM:a.x});
+  }
+  const visible=final.filter(p=>p.x>=0&&p.x<=10);
+  const closest=visible.length?Math.min(...visible.map(p=>p.x)):null;
+  const incomplete=closest===null||closest>.7||gaps.length>0;
+  return {incomplete,closest,gaps};
+}
+function qualityMessage(q){
+  if(!q.incomplete)return "";
+  const gap=q.gaps[0];
+  return "Incomplete Approach — "+(q.closest===null?"No accepted final approach points within 10 NM.":"Closest accepted point: "+q.closest.toFixed(2)+" NM before DTHR.")+
+    (gap?" ADS-B data gap after "+gap.lastNM.toFixed(2)+" NM: "+(Number.isFinite(gap.seconds)?Math.round(gap.seconds)+" seconds, ":"")+(gap.metres/1000).toFixed(2)+" km.":"")+" Partial data only.";
+}
+function markTrackSegments(points){
+  let group=0;
+  points.forEach((p,i)=>{if(i&&trackGap(points[i-1],p).large)group++;p.trackGroup=group;});
+}
+function gapSegmentColor(ctx){
+  const a=ctx.p0.raw?.source,b=ctx.p1.raw?.source;
+  return a&&b&&(a.trackGroup!==b.trackGroup||trackGap(a,b).large)?"transparent":undefined;
+}
+function applyGapRendering(){
+  for(const chart of [finalChart,gpChart,gpZoomChart,rolloutChart]){
+    for(const ds of chart.data.datasets){
+      if(ds.data.some(p=>p.source)){ds.spanGaps=false;ds.segment={borderColor:gapSegmentColor};}
+    }
+    chart.update();
+  }
+}
+
+function findLandingIndex(p){let best=-1,score=Infinity;for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i];if(a.x>=0&&b.x<0&&!trackGap(a.source,b.source).large){const lat=(Math.abs(a.y)+Math.abs(b.y))/2,s=lat+Math.abs(a.x-b.x)*50;if(lat<1000&&s<score){score=s;best=i}}}if(best>=0)return best;if(p.some((b,i)=>i&&p[i-1].x>=0&&b.x<0&&Math.abs(p[i-1].y)<2500&&Math.abs(b.y)<1000&&trackGap(p[i-1].source,b.source).large))return -1;for(let i=0;i<p.length;i++){const q=p[i],s=Math.abs(q.x)*1852+Math.abs(q.y);if(Math.abs(q.x)<=.75&&Math.abs(q.y)<=1000&&s<score){score=s;best=i}}return best}
+function buildFinalTrack(p,li){if(li<0)return[];const out=[];let bad=0,lastX=p[li].x;for(let i=li;i>=0;i--){const q=p[i];if(i<li&&trackGap(q.source,p[i+1].source).large)break;if(q.x>10.5)break;if(q.x<-.3)continue;const width=120+Math.max(0,q.x)*60,headingLimit=q.x<=2?25:q.x<=5?35:50,ok=Math.abs(q.y)<=width&&(q.headingDiff===null||q.headingDiff<=headingLimit)&&q.x>=lastX-.3;if(ok){out.push({x:q.x,y:q.y,source:q.source});lastX=q.x;bad=0}else if(++bad>=5)break}return out.reverse()}
+function buildRolloutTrack(p,li,rwy){if(li<0)return[];const out=[],runwayNM=rwy.length/1852,lateralLimit=rwy.width/2;let started=false,outside=0;for(let i=li;i<p.length;i++){const q=p[i];if(i>li&&trackGap(p[i-1].source,q.source).large)break;const longOK=q.x<=.05&&q.x>=-(runwayNM+.03),latOK=Math.abs(q.y)<=lateralLimit;if(longOK&&latOK){out.push({x:q.x,y:q.y,source:q.source});started=true;outside=0}else if(started&&!latOK)break;else if(started){outside++;if(outside>=2)break}}return out}
 function buildTracks(points,rwy){const p=projectFlight(points,rwy),li=findLandingIndex(p);return li<0?{final:[],rollout:[]}:{final:buildFinalTrack(p,li),rollout:buildRolloutTrack(p,li,rwy)}}
 function thresholdAlignmentLimit(cat){return cat==="CAT III"?3:cat==="CAT II"?7.5:cat==="CAT I"?10.5:null}
 function getLocToThresholdDistance(rwy){if(Number.isFinite(rwy.locLat)&&Number.isFinite(rwy.locLon)){const q=positionToRunway(rwy.locLat,rwy.locLon,rwy),d=Math.abs(q.x*1852);if(d>0)return d}return rwy.length}
@@ -256,6 +299,7 @@ function updateCharts(){
   gpZoomChart.update();
 
   const rnm=detectedRunway.length/1852;rolloutChart.options.scales.x.min=-rnm;rolloutChart.options.scales.x.max=.05;rolloutChart.options.scales.x.reverse=rev;rolloutChart.options.scales.y.min=-50;rolloutChart.options.scales.y.max=50;rolloutChart.data.datasets[0].data=rolloutTrack;rolloutChart.update();
+  applyGapRendering();
 }
 function updateDisplay(){const r=detectedRunway,c=runwayCourse(r);airportLabel.textContent=r.airport+" "+r.city;runwayLabel.textContent=r.runway;catLabel.textContent=r.ils?r.category:"NO ILS";catLabel.classList.toggle("no-ils",!r.ils);finalTitle.textContent=r.airport+" RWY "+r.runway+(r.ils?" — ILS LOC "+r.category:" — Final Approach");finalSubtitle.textContent=r.ils?"LOC course alignment | Localizer lateral deviation | "+r.frequency+" MHz | True runway course ≈ "+c.toFixed(1)+"°":"Final approach | True runway course ≈ "+c.toFixed(1)+"°";gpTitle.textContent=r.airport+" RWY "+r.runway+" — ILS Glide Path";gpSubtitle.textContent=Number.isFinite(r.gpAngle)?"Vertical profile | Nominal "+r.gpAngle.toFixed(1)+"° | geometric references 0.76θ–1.24θ (unverified) | runway = 0 m":"Vertical profile | GP parameters not yet configured for this runway";refreshAltitudeMessage();gpCorrection.textContent=altitudeReadiness()||("User-declared altitude reference | correction: "+altitudeSettings.correctionM+" m | uncertainty: "+(altitudeSettings.uncertaintyM===null?"unknown":altitudeSettings.uncertaintyM+" m"));gpNote.textContent=Number.isFinite(r.gpAngle)?"Nominal geometric GP: "+r.gpAngle.toFixed(1)+"°; TCH "+r.tchFt+" ft ("+(r.tchFt*.3048).toFixed(2)+" m). Virtual origin "+Math.round(gpOriginDistanceNM(r)*1852)+" m after the threshold; not the antenna position. Envelopes are unverified geometric references. No automatic track alignment or ILS compliance assessment.":"GP parameters are not configured for this runway.";rolloutTitle.textContent=r.airport+" RWY "+r.runway+" — Runway Rollout";rolloutSubtitle.textContent="ADS-B movement on the runway from DTHR until runway exit";finalNote.textContent=r.ils?"ILS LOC "+r.frequency+" MHz | "+r.category+" | THR reference ±"+thresholdAlignmentLimit(r.category).toFixed(1)+" m | LOC display fixed at ±100 m.":"No ILS configured for this runway direction.";rolloutNote.textContent=rolloutTrack.length+" ADS-B points retained on the runway. Taxiway movement is excluded. Display fixed at ±50 m.";updateCharts()}
 function setRange(n){currentRange=n;btn5.classList.toggle("active",n===5);btn10.classList.toggle("active",n===10);updateCharts()}btn5.onclick=()=>setRange(5);btn10.onclick=()=>setRange(10);
@@ -311,6 +355,9 @@ function selectApproach(index){
   document.getElementById("trackStrip").textContent="✈ "+loadedTrackName+"  |  Approach "+(index+1)+"/"+approaches.length+"  |  "+detectedRunway.airport+" RWY "+detectedRunway.runway+"  |  Final: "+finalTrack.length+"  |  Runway: "+rolloutTrack.length+"  |  "+(first.utc||"--")+" → "+(last.utc||"--");
   statusElement.className="status success";
   statusElement.textContent="✓ Approach "+(index+1)+" of "+approaches.length+" selected. Charts show only this pass.";
+  const warning=qualityMessage(approachQuality(segment,detectedRunway,finalTrack));
+  if(warning){statusElement.className="status";statusElement.textContent=warning;}
+  if(!finalTrack.some(p=>p.x>=0&&p.x<=currentRange)&&finalTrack.some(p=>p.x>=0&&p.x<=10)){currentRange=10;btn5.classList.remove("active");btn10.classList.add("active");}
   updateDisplay();
 }
 document.getElementById("approachSelect").addEventListener("change",e=>selectApproach(Number(e.target.value)));
@@ -328,16 +375,17 @@ function processFlight(text,name){
   detectedRunway=choices[0].passes.length?choices[0].r:detectRunway(rawFlightPoints);
   if(!detectedRunway)throw new Error("No supported runway approach detected.");
   if(ext==="kml"&&!choices[0].passes.length)rawFlightPoints=orientKMLTrack(rawFlightPoints,detectedRunway);
+  markTrackSegments(rawFlightPoints);
   approaches=findApproachPasses(rawFlightPoints,detectedRunway);
   if(!approaches.length){
     // Retain legacy single-landing behavior when no separate passes can be identified.
-    approaches=[{start:0,end:rawFlightPoints.length-1,runway:detectedRunway,first:rawFlightPoints[0].utc,last:rawFlightPoints.at(-1).utc}];
+    approaches=[{fallback:true,start:0,end:rawFlightPoints.length-1,runway:detectedRunway,first:rawFlightPoints[0].utc,last:rawFlightPoints.at(-1).utc}];
   }
   const picker=document.getElementById("approachPicker"),select=document.getElementById("approachSelect");
   select.replaceChildren();
   approaches.forEach((a,i)=>{const option=document.createElement("option");option.value=String(i);option.textContent="Approach "+(i+1)+" — RWY "+a.runway.runway+" — "+(a.first?new Date(a.first).toLocaleTimeString("en-GB",{timeZone:"UTC",hour12:false}):"")+" UTC";select.append(option)});
   picker.hidden=approaches.length<2;
-  fileInfo.textContent=name+" · "+rawFlightPoints.length+" track points · "+approaches.length+" detected approach(es)";
+  fileInfo.textContent=name+" · "+rawFlightPoints.length+" track points · "+approaches.filter(a=>!a.fallback).length+" detected approach(es)"+(approaches.some(a=>a.fallback)?" · fallback analysis":"");
   selectApproach(0);
 }
 function clearFailedAnalysis(){
