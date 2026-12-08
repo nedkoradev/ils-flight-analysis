@@ -26,3 +26,8 @@ LOC and main GP canvas wrappers 480 px high; zoom 360 px; rollout 420 px. At ≤
 ## TARGET for changes
 
 Reuse existing styles and chart semantics; do not silently change scales, signs, references or units. Preserve readable legend and status at 320, 390, 768 and 1440 CSS px, keyboard focus, accessible labels and non-color identification. Aim for WCAG 2.2 AA; no claim of audited compliance. Do not add unused CSS or redesign legacy/educational pages as incidental work. See [UX](UX-SPECIFICATION.md) and [components](UI-COMPONENTS.md).
+
+
+## Incomplete approach handling (v1.1.18)
+
+Partial data warnings use the existing wrapping analysis status region; gap segments are not drawn. Reference lines remain unchanged.
